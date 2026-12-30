@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Conectar Muse · GT</title>
+  <style>
+    :root{color-scheme:light;--ink:#302a35;--muted:#817785;--line:#e8e1e9;--plum:#6f526e;--lilac:#f5f0f7;--rose:#eadbe6;--paper:#fcfafc;--ok:#28634b;--bad:#9e3946}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#f8f3f8,#fcfafc 55%,#f3edf4);font:15px/1.55 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,620px);background:#fffdfefa;border:1px solid var(--line);border-radius:24px;padding:clamp(24px,5vw,42px);box-shadow:0 18px 60px #49384b12}
+    .mark{width:48px;height:48px;border-radius:16px;background:var(--lilac);color:var(--plum);display:grid;place-items:center;font-weight:800;letter-spacing:-.06em;font-size:18px}
+    .eyebrow{margin:22px 0 7px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:700}h1{font-size:clamp(27px,5vw,36px);line-height:1.1;letter-spacing:-.045em;margin:0 0 12px}p{color:#6f6672;margin:0 0 16px}.note{background:var(--lilac);border:1px solid #ece3ef;border-radius:14px;padding:14px 16px;margin:20px 0;color:#5e5362;font-size:13px}.field{display:grid;gap:7px;margin:16px 0}label{font-size:12px;font-weight:700;color:#625666}input{width:100%;border:1px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;outline:none;background:white;color:var(--ink)}input:focus{border-color:var(--plum);box-shadow:0 0 0 3px #6f526e18}button{width:100%;border:0;border-radius:13px;background:var(--plum);color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer;margin-top:9px}button:disabled{opacity:.55;cursor:wait}.status{margin-top:16px;padding:12px 14px;border-radius:12px;background:#f6f3f6;color:var(--muted);font-size:13px;min-height:46px}.status.ok{background:#edf6f0;color:var(--ok)}.status.bad{background:#fbf0f1;color:var(--bad)}.small{font-size:12px;color:#948a97;margin-top:18px}.steps{display:grid;gap:7px;margin:16px 0 0;padding-left:20px;color:#6f6672;font-size:13px}
+  </style>
+</head>
+<body>
+<main>
+  <div class="mark">GT</div>
+  <div class="eyebrow">Gabriella Tulio · Personal Dashboard</div>
+  <h1>Conectar o Muse ao GT</h1>
+  <p>Esta página vincula a sessão da sua própria conta Wix ao servidor privado do GT. A credencial é enviada diretamente por HTTPS ao servidor que você configurou; ela não aparece na tela nem passa pelo chat.</p>
+  <div class="note"><strong>Antes de continuar:</strong> abra esta página no mesmo navegador em que você está conectada ao GT. A conexão usa a sessão de membro do Wix e mantém as permissões privadas da coleção.</div>
+  <div class="field">
+    <label for="endpoint">Endpoint do servidor GT MCP</label>
+    <input id="endpoint" type="url" placeholder="https://gt-muse.seu-subdominio.workers.dev" autocomplete="url" spellcheck="false">
+  </div>
+  <div class="field">
+    <label for="pairCode">Código de pareamento temporário</label>
+    <input id="pairCode" type="password" placeholder="Cole o PAIRING_CODE criado no Cloudflare" autocomplete="off">
+  </div>
+  <button id="connect" type="button">Conectar minha conta Wix</button>
+  <div id="status" class="status" role="status" aria-live="polite">A conexão ainda não foi iniciada.</div>
+  <ol class="steps">
+    <li>Confirme que está conectada ao GT com sua conta de membro.</li>
+    <li>Cole o endpoint HTTPS do Worker e o código temporário configurado no Cloudflare.</li>
+    <li>Após a confirmação, apague o segredo PAIRING_CODE das configurações do Worker.</li>
+  </ol>
+  <p class="small">Esta página não lê nem envia dados de tarefas, finanças, diário ou emoções. Ela transfere somente a credencial de sessão necessária para o servidor consultar a coleção privada com as permissões do próprio membro.</p>
+</main>
+<script type="module">
+  import { loadTokens, setTokens } from "/js/wix/client.js";
+
+  const button = document.getElementById("connect");
+  const status = document.getElementById("status");
+  const endpointField = document.getElementById("endpoint");
+  const pairCodeField = document.getElementById("pairCode");
+
+  function show(message, kind = "") {
+    status.textContent = message;
+    status.className = `status ${kind}`.trim();
+  }
+
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    show("Verificando a sessão do GT…");
+    try {
+      const tokens = loadTokens();
+      if (!tokens || tokens.role !== "member" || !tokens.refreshToken) {
+        throw new Error("Não encontrei uma sessão de membro. Entre no GT neste mesmo navegador e abra esta página novamente.");
+      }
+
+      const endpoint = endpointField.value.trim().replace(/\/+$/, "");
+      const pairCode = pairCodeField.value.trim();
+      if (!endpoint || !pairCode) throw new Error("Preencha o endpoint HTTPS e o código temporário.");
+      const parsed = new URL(endpoint);
+      if (parsed.protocol !== "https:" || parsed.search || parsed.hash || parsed.pathname !== "/") {
+        throw new Error("Use somente a origem HTTPS do Worker, sem caminho, query string ou fragmento.");
+      }
+
+      show("Validando a sessão diretamente com o servidor seguro…");
+      const response = await fetch(`${parsed.origin}/pair`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-gt-pair-code": pairCode,
+        },
+        body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Não foi possível conectar (HTTP ${response.status}).`);
+      if (result.session && typeof result.session.accessToken === "string" && typeof result.session.refreshToken === "string") {
+        setTokens({ ...result.session, role: "member" });
+      }
+      pairCodeField.value = "";
+      show("GT conectado com sucesso. A sessão do navegador foi atualizada e a cópia do servidor foi armazenada criptografada. Agora remova o segredo PAIRING_CODE do Worker.", "ok");
+    } catch (error) {
+      show(error instanceof Error ? error.message : "Falha inesperada ao conectar.", "bad");
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
