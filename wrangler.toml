@@ -1,0 +1,12 @@
+name = "gt-muse-mcp"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[vars]
+WIX_CLIENT_ID = "a9a0e7c4-cc23-4613-8e08-ff0f6d63c266"
+WIX_COLLECTION_ID = "dashboard_entries"
+WIX_SITE_ORIGIN = "https://headless-ijqgvdypyyw-gabriellahstulio-1410.wix-site-host.com"
+
+# Add the GT_TOKENS KV binding in Cloudflare Dashboard → Worker → Settings → Bindings.
+# Do not commit API keys, pairing codes, encryption keys, or other secrets here.
