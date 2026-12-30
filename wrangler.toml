@@ -3,13 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-12-30"
 workers_dev = true
 
-# Depois de criar o namespace gratuito GT_TOKENS no Cloudflare,
-# adicione o binding abaixo e substitua pelo Namespace ID real.
-# Não deixe o ID como placeholder na versão publicada.
-#
-# [[kv_namespaces]]
-# binding = "GT_TOKENS"
-# id = "SEU_NAMESPACE_ID"
+[[kv_namespaces]]
+binding = "GT_TOKENS"
+id = "2669e6e68f9f49f5b312ca3fa11ee48b"
 
 [vars]
 WIX_CLIENT_ID = "a9a0e7c4-cc23-4613-8e08-ff0f6d63c266"
